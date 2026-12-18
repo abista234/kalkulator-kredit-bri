@@ -109,7 +109,10 @@
   .compare-row-head{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}
   .compare-row input{width:100%;padding:11px 9px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-weight:700;min-width:0}
   .compare-row strong{text-align:center;color:var(--bri-blue)}
-  .compare-choice button{flex:1;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);font-weight:800;cursor:pointer}
+  .compare-input-card{border:1px solid var(--line);border-radius:12px;padding:13px 12px;background:#f7f9fd}
+  .compare-input-card h3{margin:0 0 12px;color:var(--bri-blue);font-size:15px}
+  .compare-input-card .field{margin-bottom:10px}
+  .compare-input-card .field:last-child{margin-bottom:0}
   .compare-choice button.active{background:#eef4fd;border-color:var(--bri-blue);color:var(--bri-blue)}
   .compare-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
   .compare-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#f7f9fd}
@@ -232,11 +235,22 @@
     <h2>Bandingkan Angsuran</h2>
     <p class="sub">Bandingkan beberapa jumlah pinjaman atau lama pinjaman KUR dalam satu tampilan.</p>
     <div class="compare-controls">
-      <div class="compare-row-head"><span>Perbandingan</span><span>Jumlah Pinjaman</span><span>Lama Pinjaman</span></div>
-      <div class="compare-row"><strong>1</strong><input type="text" id="compareAmount1" placeholder="Rp10.000.000" inputmode="numeric"><input type="number" id="compareTerm1" placeholder="24" min="1" max="600"></div>
-      <div class="compare-row"><strong>2</strong><input type="text" id="compareAmount2" placeholder="Rp20.000.000" inputmode="numeric"><input type="number" id="compareTerm2" placeholder="36" min="1" max="600"></div>
-      <div class="compare-row"><strong>3</strong><input type="text" id="compareAmount3" placeholder="Rp30.000.000" inputmode="numeric"><input type="number" id="compareTerm3" placeholder="48" min="1" max="600"></div>
-      <div class="hint">Isi maksimal 3 perbandingan. Setiap baris berisi jumlah pinjaman dan lama pinjaman.</div>
+      <div class="compare-input-card">
+        <h3>Pinjaman 1</h3>
+        <div class="field"><label for="compareAmount1">Plafon Pinjaman</label><div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="compareAmount1" placeholder="10.000.000" inputmode="numeric"></div></div>
+        <div class="field"><label for="compareTerm1">Lama Pinjaman</label><input type="number" id="compareTerm1" placeholder="24" min="1" max="600"></div>
+      </div>
+      <div class="compare-input-card">
+        <h3>Pinjaman 2</h3>
+        <div class="field"><label for="compareAmount2">Plafon Pinjaman</label><div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="compareAmount2" placeholder="20.000.000" inputmode="numeric"></div></div>
+        <div class="field"><label for="compareTerm2">Lama Pinjaman</label><input type="number" id="compareTerm2" placeholder="36" min="1" max="600"></div>
+      </div>
+      <div class="compare-input-card">
+        <h3>Pinjaman 3</h3>
+        <div class="field"><label for="compareAmount3">Plafon Pinjaman</label><div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="compareAmount3" placeholder="30.000.000" inputmode="numeric"></div></div>
+        <div class="field"><label for="compareTerm3">Lama Pinjaman</label><input type="number" id="compareTerm3" placeholder="48" min="1" max="600"></div>
+      </div>
+      <div class="hint">Isi maksimal 3 perbandingan. Setiap pinjaman diisi pada bagian masing-masing.</div>
     </div>
     <div class="sub-blok">Hasil Perbandingan</div>
     <div id="compareResults" class="compare-results"></div>
