@@ -100,6 +100,20 @@
   .wa-link{display:inline-block;margin-top:12px;padding:12px 22px;border-radius:11px;
            background:#128c4b;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none}
   .wa-link:active,.wa-link:hover{background:#0e7a41}
+  .tabs{display:flex;gap:8px;max-width:760px;margin:0 auto;padding:12px 14px 0;background:var(--bg)}
+  .tab-btn{flex:1;border:1.5px solid var(--line);background:#fff;color:var(--muted);border-radius:10px 10px 0 0;padding:11px 8px;font-weight:800;cursor:pointer}
+  .tab-btn.active{background:var(--bri-blue);border-color:var(--bri-blue);color:#fff}
+  .tab-panel[hidden]{display:none!important}
+  .compare-controls{display:grid;gap:12px}
+  .compare-choice{display:flex;gap:8px}
+  .compare-choice button{flex:1;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);font-weight:800;cursor:pointer}
+  .compare-choice button.active{background:#eef4fd;border-color:var(--bri-blue);color:var(--bri-blue)}
+  .compare-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+  .compare-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#f7f9fd}
+  .compare-card .title{font-weight:800;color:var(--ink);font-size:14px}
+  .compare-card .amount{font-weight:800;color:var(--bri-blue);font-size:clamp(18px,5vw,24px);white-space:nowrap;margin-top:4px}
+  .compare-card small{display:block;color:var(--muted);margin-top:4px}
+  .compare-note{margin-top:12px;color:var(--muted);font-size:12.5px}
   @media print{
     header .brand p,.chips,.actions,.hint,.btn,.wa-link{display:none!important}
     body{background:#fff}
@@ -122,7 +136,12 @@
   </div>
 </header>
 
-<main>
+<nav class="tabs" aria-label="Pilihan fitur">
+  <button class="tab-btn active" data-tab="simulasiTab">Simulasi KUR</button>
+  <button class="tab-btn" data-tab="bandingTab">Bandingkan Angsuran</button>
+</nav>
+
+<main id="simulasiTab" class="tab-panel">
   <section class="card" id="kurCard">
     <h2>Pinjaman KUR</h2>
     <p class="sub">Pinjaman Usaha Rakyat dengan bunga 6% per tahun. Isi berapa uang yang dibutuhkan dan lamanya — rinciannya langsung muncul di bawah.</p>
@@ -202,6 +221,42 @@
     <h2>Rincian Angsuran Bulanan</h2>
     <p class="sub">Setiap bulan, angsuran Anda terbagi jadi tiga: pokok pinjaman, bunga, dan sisa hutang.</p>
     <div id="tabelHost"></div>
+  </section>
+</main>
+
+<main id="bandingTab" class="tab-panel" hidden>
+  <section class="card">
+    <h2>Bandingkan Angsuran</h2>
+    <p class="sub">Bandingkan beberapa jumlah pinjaman atau lama pinjaman KUR dalam satu tampilan.</p>
+    <div class="compare-choice" role="group" aria-label="Pilihan perbandingan">
+      <button type="button" id="modePlafon" class="active">Beberapa Jumlah Pinjaman</button>
+      <button type="button" id="modeTenor">Beberapa Lama Pinjaman</button>
+    </div>
+    <div class="compare-controls">
+      <div class="field" id="comparePlafonField">
+        <label for="comparePlafon">Jumlah Pinjaman yang Dibandingkan</label>
+        <input type="text" id="comparePlafon" placeholder="Contoh: 10 jt, 25 jt, 50 jt" autocomplete="off">
+        <div class="hint">Pisahkan beberapa jumlah dengan koma. Contoh: 10000000, 25000000, 50000000</div>
+      </div>
+      <div class="field" id="compareTenorField" hidden>
+        <label for="compareTenor">Lama Pinjaman yang Dibandingkan</label>
+        <input type="text" id="compareTenor" placeholder="Contoh: 12, 24, 36" inputmode="numeric" autocomplete="off">
+        <div class="hint">Isi dalam bulan dan pisahkan dengan koma. Contoh: 12, 24, 36, 48</div>
+      </div>
+      <div class="field" id="compareBaseField">
+        <label for="compareBase">Jumlah Pinjaman</label>
+        <div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="compareBase" value="50.000.000" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <div class="field" id="compareTenorBaseField">
+        <label for="compareTenorBase">Lama Pinjaman</label>
+        <input type="number" id="compareTenorBase" value="24" min="1" max="600">
+      </div>
+    </div>
+    <div class="sub-blok">Hasil Perbandingan</div>
+    <div id="compareResults" class="compare-results"></div>
+    <div id="compareEmpty" class="empty">Isi pilihan di atas untuk melihat perbandingan.</div>
+    <div class="actions"><button class="btn outline" id="btnCompareDownload">Download</button></div>
+    <div class="compare-note">Angka bersifat indikatif. Angka resmi mengikuti perhitungan bank.</div>
   </section>
 </main>
 
@@ -304,6 +359,15 @@ function plafonMaksimalFlat(cicilanBln, n, rateT){
   const p = cicilanBln / (1 / n + rateT / 12);
   if (!isFinite(p) || p <= 0) return 0;
   return Math.floor(p / 100000) * 100000;
+}
+
+function hitungPerbandingan(items, mode, base){
+  return items.map(v => {
+    const pokok = mode === "plafon" ? v : base;
+    const n = mode === "plafon" ? base : v;
+    const h = hitungKredit(pokok, n, TIPERate.kur);
+    return { pokok, n, cicilan: h.cicilan, totalBayar: h.totalBayar, totalBunga: h.totalBunga };
+  });
 }
 
 /** Teks ringkasan untuk dibagikan ke WhatsApp. */
@@ -645,6 +709,37 @@ function teksBagikan(d){
     bukaWhatsApp(text);
     canvas.toBlob(b => unduhBlob(b, nama), "image/png");
   }
+
+  /* ---------- EVENT ---------- */
+  let compareMode = "plafon", compareCache = null;
+  const parseList = (value) => String(value).split(",").map(x => parseInt(x.replace(/[^\d]/g,""),10)).filter(x => Number.isFinite(x) && x > 0);
+  function renderCompare(){
+    const items = compareMode === "plafon" ? parseList($("comparePlafon").value) : parseList($("compareTenor").value);
+    const base = compareMode === "plafon" ? parseInt($("compareTenorBase").value,10) : parseRp($("compareBase").value);
+    const valid = items.length > 0 && Number.isFinite(base) && base > 0;
+    $("compareResults").style.display = valid ? "grid" : "none";
+    $("compareEmpty").style.display = valid ? "none" : "block";
+    if (!valid){ compareCache = null; return; }
+    compareCache = hitungPerbandingan(items.slice(0,8), compareMode, base);
+    $("compareResults").innerHTML = compareCache.map(x => `
+      <div class="compare-card"><div class="title">${x.pokok.toLocaleString("id-ID")} · ${x.n} bulan</div>
+      <div class="amount">${fmtRp(x.cicilan)}</div><small>angsuran per bulan</small>
+      <small>Total kembali ${fmtRp(x.totalBayar)}</small></div>`).join("");
+  }
+  function renderCompareCanvas(){
+    const W=900,pad=36,cardW=408,cardH=105,gap=16,cols=2,rows=Math.ceil(compareCache.length/cols),H=150+rows*(cardH+gap)+55;
+    const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+    g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#00418d";g.fillRect(0,0,W,112);g.fillStyle="#ff6b00";g.fillRect(0,112,W,5);
+    g.fillStyle="#fff";g.font="700 25px Arial";g.fillText("PERBANDINGAN ANGSURAN KUR",pad,45);g.font="400 16px Arial";g.fillText("BRI Unit Sengon · bunga 6% per tahun",pad,76);g.font="400 13px Arial";g.fillText("Angka bersifat indikatif — angka resmi mengikuti perhitungan bank.",pad,98);
+    compareCache.forEach((x,i)=>{const col=i%cols,row=Math.floor(i/cols),xx=pad+col*(cardW+gap),yy=145+row*(cardH+gap);g.fillStyle="#f7f9fd";g.fillRect(xx,yy,cardW,cardH);g.strokeStyle="#e3e8f0";g.strokeRect(xx,yy,cardW,cardH);g.fillStyle="#12203a";g.font="700 16px Arial";g.fillText(`${fmtRp(x.pokok)} · ${x.n} bulan`,xx+16,yy+28);g.fillStyle="#00418d";g.font="700 23px Arial";g.fillText(fmtRp(x.cicilan),xx+16,yy+62);g.fillStyle="#657393";g.font="400 13px Arial";g.fillText(`per bulan · total kembali ${fmtRp(x.totalBayar)}`,xx+16,yy+86);});
+    g.fillStyle="#657393";g.font="400 13px Arial";g.fillText("Kalkulator Kredit BRI · Unit Sengon",pad,H-20);return c;
+  }
+  function downloadCompare(){if(!compareCache)return;renderCompareCanvas().toBlob(b=>unduhBlob(b,"perbandingan_angsuran_kur.png"),"image/png");}
+  document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".tab-btn").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".tab-panel").forEach(x=>x.hidden=x.id!==btn.dataset.tab);}));
+  $("modePlafon").addEventListener("click",()=>{compareMode="plafon";$("modePlafon").classList.add("active");$("modeTenor").classList.remove("active");$("comparePlafonField").hidden=false;$("compareTenorField").hidden=true;renderCompare();});
+  $("modeTenor").addEventListener("click",()=>{compareMode="tenor";$("modeTenor").classList.add("active");$("modePlafon").classList.remove("active");$("comparePlafonField").hidden=true;$("compareTenorField").hidden=false;renderCompare();});
+  $("comparePlafon").addEventListener("input",renderCompare);
+  $("compareTenor").addEventListener("input",renderCompare);$("compareBase").addEventListener("input",()=>{formatRupiahInput($("compareBase"));renderCompare();});$("compareTenorBase").addEventListener("input",renderCompare);$("btnCompareDownload").addEventListener("click",downloadCompare);
 
   /* ---------- EVENT ---------- */
   $("plafon").addEventListener("input", () => {
