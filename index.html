@@ -105,7 +105,10 @@
   .tab-btn.active{background:var(--bri-blue);border-color:var(--bri-blue);color:#fff}
   .tab-panel[hidden]{display:none!important}
   .compare-controls{display:grid;gap:12px}
-  .compare-choice{display:flex;gap:8px}
+  .compare-row-head,.compare-row{display:grid;grid-template-columns:90px minmax(0,1fr) 120px;gap:8px;align-items:center}
+  .compare-row-head{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase}
+  .compare-row input{width:100%;padding:11px 9px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-weight:700;min-width:0}
+  .compare-row strong{text-align:center;color:var(--bri-blue)}
   .compare-choice button{flex:1;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--muted);font-weight:800;cursor:pointer}
   .compare-choice button.active{background:#eef4fd;border-color:var(--bri-blue);color:var(--bri-blue)}
   .compare-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
@@ -228,29 +231,12 @@
   <section class="card">
     <h2>Bandingkan Angsuran</h2>
     <p class="sub">Bandingkan beberapa jumlah pinjaman atau lama pinjaman KUR dalam satu tampilan.</p>
-    <div class="compare-choice" role="group" aria-label="Pilihan perbandingan">
-      <button type="button" id="modePlafon" class="active">Beberapa Jumlah Pinjaman</button>
-      <button type="button" id="modeTenor">Beberapa Lama Pinjaman</button>
-    </div>
     <div class="compare-controls">
-      <div class="field" id="comparePlafonField">
-        <label for="comparePlafon">Jumlah Pinjaman yang Dibandingkan</label>
-        <input type="text" id="comparePlafon" placeholder="Contoh: 10 jt, 25 jt, 50 jt" autocomplete="off">
-        <div class="hint">Pisahkan beberapa jumlah dengan koma. Contoh: 10000000, 25000000, 50000000</div>
-      </div>
-      <div class="field" id="compareTenorField" hidden>
-        <label for="compareTenor">Lama Pinjaman yang Dibandingkan</label>
-        <input type="text" id="compareTenor" placeholder="Contoh: 12, 24, 36" inputmode="numeric" autocomplete="off">
-        <div class="hint">Isi dalam bulan dan pisahkan dengan koma. Contoh: 12, 24, 36, 48</div>
-      </div>
-      <div class="field" id="compareBaseField">
-        <label for="compareBase">Jumlah Pinjaman</label>
-        <div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="compareBase" value="50.000.000" inputmode="numeric" autocomplete="off"></div>
-      </div>
-      <div class="field" id="compareTenorBaseField">
-        <label for="compareTenorBase">Lama Pinjaman</label>
-        <input type="number" id="compareTenorBase" value="24" min="1" max="600">
-      </div>
+      <div class="compare-row-head"><span>Perbandingan</span><span>Jumlah Pinjaman</span><span>Lama Pinjaman</span></div>
+      <div class="compare-row"><strong>1</strong><input type="text" id="compareAmount1" placeholder="Rp10.000.000" inputmode="numeric"><input type="number" id="compareTerm1" placeholder="24" min="1" max="600"></div>
+      <div class="compare-row"><strong>2</strong><input type="text" id="compareAmount2" placeholder="Rp20.000.000" inputmode="numeric"><input type="number" id="compareTerm2" placeholder="36" min="1" max="600"></div>
+      <div class="compare-row"><strong>3</strong><input type="text" id="compareAmount3" placeholder="Rp30.000.000" inputmode="numeric"><input type="number" id="compareTerm3" placeholder="48" min="1" max="600"></div>
+      <div class="hint">Isi maksimal 3 perbandingan. Setiap baris berisi jumlah pinjaman dan lama pinjaman.</div>
     </div>
     <div class="sub-blok">Hasil Perbandingan</div>
     <div id="compareResults" class="compare-results"></div>
@@ -711,16 +697,15 @@ function teksBagikan(d){
   }
 
   /* ---------- EVENT ---------- */
-  let compareMode = "plafon", compareCache = null;
-  const parseList = (value) => String(value).split(",").map(x => parseInt(x.replace(/[^\d]/g,""),10)).filter(x => Number.isFinite(x) && x > 0);
+  let compareCache = null;
   function renderCompare(){
-    const items = compareMode === "plafon" ? parseList($("comparePlafon").value) : parseList($("compareTenor").value);
-    const base = compareMode === "plafon" ? parseInt($("compareTenorBase").value,10) : parseRp($("compareBase").value);
-    const valid = items.length > 0 && Number.isFinite(base) && base > 0;
+    const items = [1,2,3].map(i => ({pokok:parseRp($("compareAmount"+i).value), n:parseInt($("compareTerm"+i).value,10)}))
+      .filter(x => Number.isFinite(x.pokok) && x.pokok > 0 && Number.isFinite(x.n) && x.n >= 1 && x.n <= 600);
+    const valid = items.length > 0;
     $("compareResults").style.display = valid ? "grid" : "none";
     $("compareEmpty").style.display = valid ? "none" : "block";
     if (!valid){ compareCache = null; return; }
-    compareCache = hitungPerbandingan(items.slice(0,8), compareMode, base);
+    compareCache = items.map(x => { const h=hitungKredit(x.pokok,x.n,TIPERate.kur); return {...x,cicilan:h.cicilan,totalBayar:h.totalBayar,totalBunga:h.totalBunga}; });
     $("compareResults").innerHTML = compareCache.map(x => `
       <div class="compare-card"><div class="title">${x.pokok.toLocaleString("id-ID")} · ${x.n} bulan</div>
       <div class="amount">${fmtRp(x.cicilan)}</div><small>angsuran per bulan</small>
@@ -736,10 +721,8 @@ function teksBagikan(d){
   }
   function downloadCompare(){if(!compareCache)return;renderCompareCanvas().toBlob(b=>unduhBlob(b,"perbandingan_angsuran_kur.png"),"image/png");}
   document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".tab-btn").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".tab-panel").forEach(x=>x.hidden=x.id!==btn.dataset.tab);}));
-  $("modePlafon").addEventListener("click",()=>{compareMode="plafon";$("modePlafon").classList.add("active");$("modeTenor").classList.remove("active");$("comparePlafonField").hidden=false;$("compareTenorField").hidden=true;renderCompare();});
-  $("modeTenor").addEventListener("click",()=>{compareMode="tenor";$("modeTenor").classList.add("active");$("modePlafon").classList.remove("active");$("comparePlafonField").hidden=true;$("compareTenorField").hidden=false;renderCompare();});
-  $("comparePlafon").addEventListener("input",renderCompare);
-  $("compareTenor").addEventListener("input",renderCompare);$("compareBase").addEventListener("input",()=>{formatRupiahInput($("compareBase"));renderCompare();});$("compareTenorBase").addEventListener("input",renderCompare);$("btnCompareDownload").addEventListener("click",downloadCompare);
+  [1,2,3].forEach(i=>{$("compareAmount"+i).addEventListener("input",()=>{formatRupiahInput($("compareAmount"+i));renderCompare();});$("compareTerm"+i).addEventListener("input",renderCompare);});
+  $("btnCompareDownload").addEventListener("click",downloadCompare);
 
   /* ---------- EVENT ---------- */
   $("plafon").addEventListener("input", () => {
