@@ -145,6 +145,7 @@
 <nav class="tabs" aria-label="Pilihan fitur">
   <button class="tab-btn active" data-tab="simulasiTab">Simulasi KUR</button>
   <button class="tab-btn" data-tab="bandingTab">Bandingkan Angsuran</button>
+  <button class="tab-btn" data-tab="kupedesTab">Simulasi Kupedes</button>
 </nav>
 
 <main id="simulasiTab" class="tab-panel">
@@ -260,6 +261,27 @@
   </section>
 </main>
 
+<main id="kupedesTab" class="tab-panel" hidden>
+  <section class="card" id="kupedesCard">
+    <h2>Simulasi Kupedes</h2>
+    <p class="sub">Pilih jumlah pinjaman dan lama pinjaman. Bunga annuitas mengikuti rentang pada peraturan yang Anda kirim.</p>
+    <div class="field">
+      <label for="kupedesPlafon">Jumlah Pinjaman</label>
+      <div class="input-wrap"><span class="prefix">Rp</span><input type="text" id="kupedesPlafon" value="50.000.000" inputmode="numeric" autocomplete="off"></div>
+      <div class="hint">Rentang peraturan: sampai Rp250 juta.</div>
+    </div>
+    <div class="field">
+      <label for="kupedesTenor">Lama Pinjaman (bulan)</label>
+      <input type="number" id="kupedesTenor" value="24" min="1" max="120">
+    </div>
+    <div class="res main" id="kupedesRateBox"><div class="k">Bunga Annuitas</div><div class="v" id="kupedesRate">-</div><div class="hint" id="kupedesBand">Isi jumlah dan lama pinjaman untuk melihat bunga yang berlaku.</div></div>
+    <div class="sub-blok">Hasil Simulasi</div>
+    <div id="kupedesHasil" class="results"></div>
+    <div class="empty" id="kupedesKosong" style="display:none">Jumlah pinjaman atau lama pinjaman belum sesuai rentang peraturan.</div>
+    <div class="actions"><button class="btn outline" id="btnKupedesDownload">Download</button><button class="btn outline" id="btnKupedesPrint">Cetak PDF</button></div>
+  </section>
+</main>
+
 <footer>
   Angka pada simulasi ini bersifat indikatif — angka resmi mengikuti perhitungan bank.
   <a class="wa-link" href="https://wa.me/6288233556495" target="_blank" rel="noopener">💬 Tanya via WhatsApp</a>
@@ -269,6 +291,21 @@
 /* ===== CORE_START ===== */
 const TIPERate = { kur: 0.06 };   // KUR BRI: bunga 6% per tahun (annuitas)
 const BKK_FLAT = 0.09;            // Bank BKK: bunga 9% flat
+const KUPEDES_RATES = [
+  { max:50000000, tenor:24, rate:0.26, label:"s/d Rp50 juta · s/d 2 tahun" },
+  { max:50000000, tenor:60, rate:0.2625, label:"s/d Rp50 juta · >2 s/d 5 tahun" },
+  { max:50000000, tenor:600, rate:0.265, label:"s/d Rp50 juta · >5 tahun" },
+  { max:100000000, tenor:24, rate:0.22, label:">Rp50 juta s/d Rp100 juta · s/d 2 tahun" },
+  { max:100000000, tenor:60, rate:0.2225, label:">Rp50 juta s/d Rp100 juta · >2 s/d 5 tahun" },
+  { max:100000000, tenor:600, rate:0.225, label:">Rp50 juta s/d Rp100 juta · >5 tahun" },
+  { max:250000000, tenor:24, rate:0.195, label:">Rp100 juta s/d Rp250 juta · s/d 2 tahun" },
+  { max:250000000, tenor:60, rate:0.1975, label:">Rp100 juta s/d Rp250 juta · >2 s/d 5 tahun" },
+  { max:250000000, tenor:600, rate:0.20, label:">Rp100 juta s/d Rp250 juta · >5 tahun" }
+];
+function bungaKupedes(pokok,n){
+  if(!isFinite(pokok)||pokok<=0||!isFinite(n)||n<1||pokok>250000000)return null;
+  const x=KUPEDES_RATES.find(r=>pokok<=r.max&&n<=r.tenor); return x||null;
+}
 
 function fmtRp(v){
   return "Rp" + Math.round(v).toLocaleString("id-ID");
@@ -737,6 +774,20 @@ function teksBagikan(d){
   document.querySelectorAll(".tab-btn").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".tab-btn").forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".tab-panel").forEach(x=>x.hidden=x.id!==btn.dataset.tab);}));
   [1,2,3].forEach(i=>{$("compareAmount"+i).addEventListener("input",()=>{formatRupiahInput($("compareAmount"+i));renderCompare();});$("compareTerm"+i).addEventListener("input",renderCompare);});
   $("btnCompareDownload").addEventListener("click",downloadCompare);
+
+  /* ---------- SIMULASI KUPEDES ---------- */
+  let kupedesCache=null;
+  function renderKupedes(){
+    const p=parseRp($("kupedesPlafon").value), n=parseInt($("kupedesTenor").value,10), rule=bungaKupedes(p,n);
+    $("kupedesHasil").style.display=rule?"grid":"none";$("kupedesKosong").style.display=rule?"none":"block";
+    if(!rule){$("kupedesRate").textContent="-";$("kupedesBand").textContent="Jumlah atau lama pinjaman belum sesuai rentang peraturan.";kupedesCache=null;return;}
+    const h=hitungKredit(p,n,rule.rate);kupedesCache={p,n,rule,h};
+    $("kupedesRate").textContent=(rule.rate*100).toFixed(2)+"% per tahun";$("kupedesBand").textContent=rule.label;
+    $("kupedesHasil").innerHTML=`<div class="res"><div class="k">Jumlah Pinjaman</div><div class="v">${fmtRp(p)}</div></div><div class="res"><div class="k">Lama Pinjaman</div><div class="v">${n} bulan</div></div><div class="res main"><div class="k">Angsuran per Bulan</div><div class="v">${fmtRp(h.cicilan)}</div><div class="hint">Perhitungan annuitas Kupedes</div></div><div class="res acc"><div class="k">Total Bunga</div><div class="v">${fmtRp(h.totalBunga)}</div></div><div class="res"><div class="k">Total Yang Dikembalikan</div><div class="v">${fmtRp(h.totalBayar)}</div></div>`;
+  }
+  $("kupedesPlafon").addEventListener("input",()=>{formatRupiahInput($("kupedesPlafon"));renderKupedes();});$("kupedesTenor").addEventListener("input",renderKupedes);$("btnKupedesPrint").addEventListener("click",()=>window.print());
+  $("btnKupedesDownload").addEventListener("click",()=>{if(!kupedesCache)return;const {p,n,rule,h}=kupedesCache;const c=document.createElement("canvas");c.width=900;c.height=430;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,900,430);g.fillStyle="#00418d";g.fillRect(0,0,900,120);g.fillStyle="#ff6b00";g.fillRect(0,120,900,5);g.fillStyle="#fff";g.font="700 26px Arial";g.fillText("SIMULASI KUPEDES — UNIT SENGON",32,48);g.font="400 16px Arial";g.fillText(`Bunga annuitas ${(rule.rate*100).toFixed(2)}% per tahun`,32,80);g.font="400 13px Arial";g.fillText(rule.label,32,103);g.fillStyle="#12203a";g.font="700 18px Arial";g.fillText("Jumlah Pinjaman",40,175);g.fillText("Lama Pinjaman",470,175);g.font="700 24px Arial";g.fillText(fmtRp(p),40,210);g.fillText(n+" bulan",470,210);g.fillText("Angsuran per Bulan",40,275);g.fillText("Total Yang Dikembalikan",470,275);g.fillStyle="#00418d";g.fillText(fmtRp(h.cicilan),40,310);g.fillText(fmtRp(h.totalBayar),470,310);g.fillStyle="#657393";g.font="400 14px Arial";g.fillText("Total Bunga: "+fmtRp(h.totalBunga),40,365);g.fillText("Angka bersifat indikatif — angka resmi mengikuti perhitungan bank.",40,405);c.toBlob(b=>unduhBlob(b,"simulasi_kupedes.png"),"image/png");});
+  renderKupedes();
 
   /* ---------- EVENT ---------- */
   $("plafon").addEventListener("input", () => {
